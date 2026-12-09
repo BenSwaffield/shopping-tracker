@@ -1,0 +1,12 @@
+# Keep personal/local files and build junk out of the image.
+.git
+.venv
+.ruff_cache
+.pytest_cache
+__pycache__/
+*.pyc
+.benchmark-cache/
+data/
+.env
+*.jpg
+bench_out.txt
