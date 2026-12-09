@@ -1,5 +1,13 @@
 *.png
 *.db
+
+# Personal data — local-only benchmark fixtures / live app state
+data/
+test.jpg
+image_20251112154119.jpg
+
+# Local benchmark artifacts (Azure baseline cache etc.)
+.benchmark-cache/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

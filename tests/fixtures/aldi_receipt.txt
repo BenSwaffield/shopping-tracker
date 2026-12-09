@@ -1,0 +1,49 @@
+ALDI STORES
+132, 136, 140 High Street
+Glasgow
+GBP
+628821 MILK SEMI 4 PINT
+1.65 A
+404749 AVOCADO SMASHED
+1.35 A
+387855 CRINKLE CRISPS
+1.09 B
+382689 CREAM CRACKERS
+0.49 A
+387849 ROLLS FINGER 6PK
+0.75 A
+386472 CROISSANT CHOC/HZL
+0.69 A
+Total
+6.02
+6 Items
+Card Sales
+GBP
+6.02
+A 00.0% Net
+4.93 Vat
+0.00
+B 20.0% Net
+0.91 Vat
+0.18
+*8118 0636/017/815 13.09.25 13:21
+Thanks for shopping at Aldi -
+officially the lowest prices of
+any national supermarket.
+*Which? Cheapest Supermarket
+4 years running.
+13:21:08
+Card Number : ************ 4350
+13/09/25
+DEBIT MASTERCARD
+00
+Merchant ID: ** 14825
+Terminal ID: **** 9223
+EFT No: 7652
+SALE
+Your account will be debited
+with the total amount shown:
+Goods: 6.02
+Total : GBP6.02
+SOURCE - CONTACTLESS
+
