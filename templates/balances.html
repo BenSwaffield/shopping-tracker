@@ -32,6 +32,46 @@
     {% endif %}
 </section>
 
+{% if weeks_overview %}
+<section class="weeks-overview">
+    <h3>All weeks</h3>
+    <div class="table-scroll">
+        <table class="data-table weeks-table">
+            <thead>
+            <tr>
+                <th>Week</th>
+                <th>Receipts</th>
+                <th>Who owes who</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for row in weeks_overview %}
+            <tr class="{{ 'settled' if row.unsettled_count == 0 and row.settled_count > 0 else 'unsettled' }}{{ ' current' if row.week_key == week_key else '' }}">
+                <td data-label="Week">
+                    <a href="/balances?week={{ row.week_key }}">{{ row.week_label }}</a>
+                </td>
+                <td data-label="Receipts">{{ row.receipt_count }}{% if row.unknown_count %} <span class="overview-warning">({{ row.unknown_count }} unrecognised)</span>{% endif %}</td>
+                <td data-label="Who owes who">
+                    {% if row.outstanding_summary %}
+                        {%- for line in row.outstanding_summary -%}
+                        {{ line.text }} <strong>{{ line.pence | gbp }}</strong>{% if not loop.last %}<br>{% endif %}
+                        {%- endfor -%}
+                    {% elif row.settled_count %}
+                        All settled &#10003;
+                    {% elif row.unsettled_count %}
+                        All square &#10003;
+                    {% else %}
+                        &mdash;
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
 {% if unknown_purchaser_receipts %}
 <section class="warning-banner">
     <p>These receipts have no recognised purchaser and are excluded from the

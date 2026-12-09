@@ -484,3 +484,26 @@ table.data-table {
 .empty-week {
   color: var(--color-text-muted);
 }
+
+.weeks-overview {
+  margin-bottom: var(--space-5);
+}
+
+.weeks-overview h3 {
+  margin: 0 0 var(--space-2);
+}
+
+.weeks-table td {
+  vertical-align: top;
+}
+
+/* The week currently shown in the detail view below. */
+.weeks-table tr.current td {
+  background-color: var(--color-surface);
+  font-weight: 600;
+}
+
+.overview-warning {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
