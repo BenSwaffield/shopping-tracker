@@ -1,29 +1,15 @@
 <!-- Based on https://htmx.org/examples/edit-row/ -->
 <tr>
-        <td>{{ receipt.store_name }}</td>
-        <td>{{ receipt.date }}</td>
-        <td>{{ receipt.purchaser }}</td>
-        <td>{{ receipt.uploaded_at }}</td>
-        <td>
-        <button class="btn danger"
+    <td data-label="Store">{{ receipt.store_name }}</td>
+    <td data-label="Date">{{ receipt.date }}</td>
+    <td data-label="Purchaser">{{ receipt.purchaser }}</td>
+    <td data-label="Uploaded">{{ receipt.uploaded_at }}</td>
+    <td class="actions no-label">
+        <button class="btn"
                 hx-get="/receipt-details/{{ receipt.id }}/edit"
                 hx-trigger="edit"
-                onClick="let editing = document.querySelector('.editing')
-                         if(editing) {
-                           Swal.fire({title: 'Already Editing',
-                                      showCancelButton: true,
-                                      confirmButtonText: 'Yep, Edit This Row!',
-                                      text:'Hey!  You are already editing a row!  Do you want to cancel that edit and continue?'})
-                           .then((result) => {
-                                if(result.isConfirmed) {
-                                   htmx.trigger(editing, 'cancel')
-                                   htmx.trigger(this, 'edit')
-                                }
-                            })
-                         } else {
-                            htmx.trigger(this, 'edit')
-                         }">
+                onClick="beginEdit(this)">
           Edit
         </button>
-      </td>
-    </tr>
+    </td>
+</tr>

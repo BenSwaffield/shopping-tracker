@@ -1,5 +1,415 @@
-nav ul {
+/* Shopping Tracker — small dependency-free stylesheet.
+   Design tokens, layout, mobile-first ergonomics.
+   Tables collapse to cards below 640px (CSS only — the htmx row
+   contracts are untouched: every interactive element stays inside
+   its own <tr>). */
+
+:root {
+  --color-bg: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-text: #1f2328;
+  --color-text-muted: #57606a;
+  --color-border: #d8dee4;
+  --color-accent: #2563eb;
+  --color-on-accent: #ffffff;
+  --color-accent-soft: #eff6ff;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-focus: #60a5fa;
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --tap-target: 44px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --max-content-width: 720px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #16181c;
+    --color-surface: #1f2227;
+    --color-text: #e6e8eb;
+    --color-text-muted: #9aa4b0;
+    --color-border: #3a4048;
+    --color-accent: #3b82f6;
+    --color-on-accent: #ffffff;
+    --color-accent-soft: #1e293b;
+    --color-danger: #f87171;
+    --color-danger-soft: #451a1a;
+    --color-focus: #1d4ed8;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px; /* 16px base — stops iOS focus-zoom on inputs */
+  line-height: 1.5;
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+a {
+  color: var(--color-accent);
+}
+
+/* --- Header / nav ------------------------------------------------------ */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.site-header .inner {
+  max-width: var(--max-content-width);
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-4);
+}
+
+.brand {
+  margin: 0 0 var(--space-1);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.brand a {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.site-header nav ul {
   list-style-type: none;
   margin: 0;
   padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.site-header nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-s);
+  color: var(--color-text);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.site-header nav a:hover {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+/* --- Layout ------------------------------------------------------------ */
+
+main.container {
+  max-width: var(--max-content-width);
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+h2 {
+  margin-top: var(--space-2);
+}
+
+/* --- Buttons ----------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-4);
+  font-family: inherit;
+  font-size: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-s);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.btn:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.btn.primary {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.btn.primary:hover {
+  color: var(--color-on-accent);
+  filter: brightness(1.1);
+}
+
+.btn.danger {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.btn.danger:hover {
+  background-color: var(--color-danger-soft);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btn.busy::after {
+  content: "";
+  width: 1em;
+  height: 1em;
+  margin-left: var(--space-2);
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.8s linear infinite;
+}
+
+@keyframes btn-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* --- Forms / inputs ---------------------------------------------------- */
+
+input:not([type="checkbox"]):not([type="file"]),
+select,
+textarea {
+  font-family: inherit;
+  font-size: 1rem; /* 16px — prevents iOS focus-zoom */
+  padding: var(--space-2) var(--space-3);
+  min-height: calc(var(--tap-target) - 2px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-s);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  max-width: 100%;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.btn:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--color-accent);
+}
+
+.checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-target);
+  cursor: pointer;
+}
+
+input[type="file"] {
+  font-family: inherit;
+  font-size: 1rem;
+  color: var(--color-text);
+  max-width: 100%;
+}
+
+input[type="file"]::file-selector-button {
+  font-family: inherit;
+  font-size: 1rem;
+  min-height: var(--tap-target);
+  padding: var(--space-2) var(--space-4);
+  margin-right: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-s);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* --- Upload form ------------------------------------------------------- */
+
+.upload-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 480px;
+  padding: var(--space-4);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-m);
+}
+
+.upload-form input[type="file"] {
+  width: 100%;
+}
+
+.upload-form button[type="submit"] {
+  min-width: 200px;
+}
+
+.upload-status {
+  margin: 0;
+  min-height: 1.5em;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+/* --- Tables ------------------------------------------------------------ */
+
+.table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: var(--space-4);
+}
+
+table.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.data-table th {
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* Row currently being edited via htmx. */
+.data-table tr.editing {
+  background-color: var(--color-accent-soft);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+/* --- Settled / unsettled vocabulary ------------------------------------ */
+
+/* Shared with the upcoming /balances page (Task C): rows carry
+   class="settled" (greyed, historical) or "unsettled", and badges use the
+   same class names. */
+
+.badge {
+  display: inline-block;
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.badge.unsettled {
+  background-color: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.badge.settled {
+  background-color: var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.data-table tr.settled {
+  opacity: 0.6;
+}
+
+/* --- Mobile: tables become cards (CSS only) ---------------------------- */
+
+@media (max-width: 640px) {
+  /* Keep the header row for screen readers, hide it visually. */
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block;
+  }
+
+  .data-table tbody tr {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-m);
+    padding: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+
+  .data-table td {
+    padding: var(--space-1) var(--space-2) var(--space-2);
+  }
+
+  .data-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+    margin-bottom: 2px;
+  }
+
+  /* Action cells hold only buttons — no field label needed. */
+  .data-table td.no-label::before {
+    content: none;
+  }
+
+  .data-table td.actions {
+    display: flex;
+    gap: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .data-table td.actions > * {
+    flex: 1;
+  }
+
+  .data-table td.actions button {
+    width: 100%;
+  }
+
+  /* Editing inputs span the card width; checkboxes keep their label. */
+  .data-table td input:not([type="checkbox"]):not([type="file"]) {
+    width: 100%;
+  }
 }
