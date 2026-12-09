@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Balances</h2>
+
+<nav class="week-nav" aria-label="Week navigation">
+    <a class="btn" href="/balances?week={{ prev_week }}">&lsaquo; Previous</a>
+    <p class="week-label">{{ week_label }}</p>
+    <a class="btn" href="/balances?week={{ next_week }}">Next &rsaquo;</a>
+</nav>
+
+<section class="summary-card">
+    {% if not week_receipts %}
+        <p class="summary-line">Nothing this week.</p>
+    {% elif not unsettled_count %}
+        <p class="summary-line">All settled &#10003;</p>
+    {% elif not outstanding_summary %}
+        <p class="summary-line">All square this week &#10003;</p>
+    {% else %}
+        {% for line in outstanding_summary %}
+        <p class="summary-line">{{ line.text }} <strong>{{ line.pence | gbp }}</strong></p>
+        {% endfor %}
+    {% endif %}
+    {% if has_settled_receipts and settled_summary %}
+    <p class="summary-note">Historical net including settled receipts:
+        {%- for line in settled_summary %} {{ line.text }} {{ line.pence | gbp }}{% if not loop.last %};{% endif %}{% endfor %}.
+    </p>
+    {% endif %}
+    {% if overall_summary %}
+    <p class="summary-note">Overall outstanding across all weeks:
+        {%- for line in overall_summary %} {{ line.text }} {{ line.pence | gbp }}{% if not loop.last %};{% endif %}{% endfor %}.
+    </p>
+    {% endif %}
+</section>
+
+{% if unknown_purchaser_receipts %}
+<section class="warning-banner">
+    <p>These receipts have no recognised purchaser and are excluded from the
+    balances. Fix the purchaser so their cost is counted:</p>
+    <ul>
+        {% for receipt in unknown_purchaser_receipts %}
+        <li>
+            <a href="/receipts/{{ receipt.id }}">{{ receipt.store_name or 'Unnamed receipt' }}</a>
+            &mdash; {{ receipt.date or 'no date' }}
+            (purchaser: {{ receipt.purchaser_name or 'missing' }})
+            <a href="/receipts/{{ receipt.id }}">edit</a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+{% if week_receipts %}
+<div class="table-scroll">
+    <table class="data-table">
+        <thead>
+        <tr>
+            <th>Store</th>
+            <th>Date</th>
+            <th>Purchaser</th>
+            <th>Shared total</th>
+            <th>Split</th>
+            <th>Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        {% for entry in week_receipts %}
+        <tr class="{{ 'settled' if entry.settled else 'unsettled' }}">
+            <td data-label="Store">
+                <a href="/receipts/{{ entry.id }}">{{ entry.store_name or 'Unnamed' }}</a>
+            </td>
+            <td data-label="Date">{{ entry.date }}</td>
+            <td data-label="Purchaser">{{ entry.purchaser }}</td>
+            <td data-label="Shared total">{{ entry.shared_total | gbp }}</td>
+            <td data-label="Split">
+                {%- for name, pence in entry.shares.items() if name != entry.purchaser -%}
+                {{ name }} owes {{ entry.purchaser }} {{ pence | gbp }}{% if not loop.last %}<br>{% endif %}
+                {%- endfor -%}
+            </td>
+            <td data-label="Status">
+                {% if entry.settled %}
+                <span class="badge settled">Settled</span>
+                {% else %}
+                <span class="badge unsettled">Unsettled</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="empty-week">No receipts this week. Upload one from the <a href="/">home page</a>.</p>
+{% endif %}
+
+{% if unsettled_count %}
+<form class="settle-form" method="post" action="/balances/settle"
+      onsubmit="return confirm('Mark all receipts for {{ week_label }} as settled?')">
+    <input type="hidden" name="week" value="{{ week_key }}">
+    <button type="submit" class="btn primary">Mark this week as settled</button>
+</form>
+{% endif %}
+
+{% if undated_receipts %}
+<section class="undated-bucket">
+    <h3>Undated receipts</h3>
+    <p>These receipts have no readable date and are excluded from the weekly
+    balances. Enter a date in <code>dd.mm.yy HH:MM</code> format to include
+    them:</p>
+    <ul>
+        {% for receipt in undated_receipts %}
+        <li>
+            <a href="/receipts/{{ receipt.id }}">{{ receipt.store_name or 'Unnamed receipt' }}</a>
+            (purchaser: {{ receipt.purchaser_name or 'missing' }})
+            <a href="/receipts/{{ receipt.id }}">edit</a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% endblock content %}
