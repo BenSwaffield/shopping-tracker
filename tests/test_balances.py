@@ -209,3 +209,60 @@ def test_empty_week_hint(client):
     text = client.get("/balances?week=2025-W37").get_data(as_text=True)
     assert "Nothing this week" in text
     assert "No receipts this week" in text
+
+
+# --- Weeks overview table -----------------------------------------------------
+
+
+def test_overview_data_covers_all_weeks_newest_first(client):
+    seed_receipt("Aldi", "13.09.25 13:21", "Ben", [(1, 6.02, 1)])  # 2025-W37
+    seed_receipt("Aldi", "10.09.25 12:00", "Ben", [(1, 1.0, 1)])   # 2025-W37 too
+    seed_receipt("Aldi", "15.09.25 12:00", "Andy", [(1, 3.0, 1)])  # 2025-W38
+
+    with app_module.app.app_context():
+        rows = app_module.get_weeks_overview()
+
+    assert [row["week_key"] for row in rows] == ["2025-W38", "2025-W37"]
+    w38, w37 = rows
+    assert w38["receipt_count"] == 1
+    assert w37["receipt_count"] == 2
+    # W37: Ben fronted £7.02 across two receipts -> Andy owes £3.51.
+    assert w37["outstanding_summary"] == [{"text": "Andy owes Ben", "pence": 351}]
+    assert w37["outstanding_pence"] == 351
+    # W38: Andy fronted £3.00 -> Ben owes £1.50.
+    assert w38["outstanding_summary"] == [{"text": "Ben owes Andy", "pence": 150}]
+    assert w38["outstanding_pence"] == 150
+
+
+def test_overview_renders_and_highlights_selected_week(client):
+    seed_receipt("Aldi", "13.09.25 13:21", "Ben", [(1, 6.02, 1)])
+    text = client.get("/balances?week=2025-W37").get_data(as_text=True)
+    assert "All weeks" in text
+    # The selected week's row links back to itself and is highlighted.
+    assert 'href="/balances?week=2025-W37"' in text
+    assert 'tr class="unsettled current"' in text
+    assert "Andy owes Ben" in text
+    assert "£3.01" in text
+
+
+def test_overview_settled_week_and_unknown_purchases(client):
+    seed_receipt("Aldi", "13.09.25 13:21", "Ben", [(1, 6.02, 1)], settled=1)
+    seed_receipt("Aldi", "13.09.25 13:21", "Unknown", [(1, 9.99, 1)])
+    text = client.get("/balances").get_data(as_text=True)
+    # The week counts both receipts but flags the unrecognised one...
+    assert "(1 unrecognised)" in text
+    # ...is marked fully settled rather than showing a stale net...
+    assert "All settled" in text
+    # ...and never shows excluded money.
+    assert "£3.01" not in text  # settled week's historical net
+    assert "£4.99" not in text  # half of the unknown-purchaser receipt
+
+
+def test_overview_excludes_undated_receipts(client):
+    seed_receipt("Aldi", "Unknown", "Ben", [(1, 4.0, 1)])
+    text = client.get("/balances").get_data(as_text=True)
+    # No week rows exist, so the whole overview section is hidden; the
+    # receipt is surfaced in the undated bucket instead.
+    assert "All weeks" not in text
+    assert "weeks-table" not in text
+    assert "Undated receipts" in text

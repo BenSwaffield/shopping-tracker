@@ -657,6 +657,81 @@ def get_week_balances(year, week):
     }
 
 
+def get_weeks_overview():
+    """One summary row per ISO week that has receipts, newest first.
+
+    Gives the /balances page an at-a-glance table across all weeks: receipt
+    count, the week's outstanding who-owes-who (unsettled, participant-valid
+    receipts only, same math as the single-week view), and the total money
+    still owed for that week. Receipts with an unrecognised purchaser still
+    count towards the week's receipt total (flagged) but never its net.
+    """
+    participants = get_participants()
+    items_by_receipt = {}
+    for item in query_db("SELECT * FROM receipt_items"):
+        items_by_receipt.setdefault(item["receipt_id"], []).append(
+            ReceiptItem(
+                id=item["id"],
+                name=item["item_name"],
+                quantity=item["item_quantity"],
+                price_per_item=item["item_cost"],
+                share_cost=item["share_cost"],
+            )
+        )
+
+    weeks = {}
+    for row in query_db("SELECT * FROM receipts"):
+        moment = parse_receipt_date(row["date"])
+        if moment is None:
+            continue  # undated receipts are surfaced separately on the page
+        key = iso_week_key(moment)
+        bucket = weeks.setdefault(key, {
+            "receipt_count": 0,
+            "unsettled_count": 0,
+            "settled_count": 0,
+            "unknown_count": 0,
+            "outstanding_net": {name: 0 for name in participants},
+        })
+        bucket["receipt_count"] += 1
+        purchaser = row["purchaser_name"]
+        if purchaser not in participants:
+            bucket["unknown_count"] += 1
+            continue
+        shared_total = receipt_shared_total_pence(
+            items_by_receipt.get(row["id"], [])
+        )
+        entry = {
+            "purchaser": purchaser,
+            "shared_total": shared_total,
+            "shares": split_evenly(shared_total, participants),
+        }
+        if row["settled"]:
+            bucket["settled_count"] += 1
+        else:
+            bucket["unsettled_count"] += 1
+            apply_receipt_to_net(bucket["outstanding_net"], entry)
+
+    overview = []
+    for key in sorted(weeks, reverse=True):
+        bucket = weeks[key]
+        year, week = key
+        net = bucket["outstanding_net"]
+        # Total money still owed for this week = the sum of the positive
+        # (creditor) nets; equal to the debtors' total by construction.
+        outstanding = sum(pence for pence in net.values() if pence > 0)
+        overview.append({
+            "week_key": format_week_key(year, week),
+            "week_label": format_week_range(year, week),
+            "receipt_count": bucket["receipt_count"],
+            "unsettled_count": bucket["unsettled_count"],
+            "settled_count": bucket["settled_count"],
+            "unknown_count": bucket["unknown_count"],
+            "outstanding_summary": summarise_net(net),
+            "outstanding_pence": outstanding,
+        })
+    return overview
+
+
 @app.route("/balances", methods=["GET"])
 def balances():
     """Weekly who-owes-who view; ?week=YYYY-Wnn for a specific ISO week."""
@@ -670,6 +745,7 @@ def balances():
         parsed_week = iso.year, iso.week
     year, week = parsed_week
     data = get_week_balances(year, week)
+    data["weeks_overview"] = get_weeks_overview()
     return render_template("balances.html", **data)
 
 
