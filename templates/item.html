@@ -1,32 +1,18 @@
 <!-- Based on https://htmx.org/examples/edit-row/ -->
 <tr>
-      <td>{{ item.name }}</td>
-      <td>{{ item.price_per_item }}</td>
-      <td>{{ item.quantity }}</td>
-      <td>{% if item.share_cost %}Yes{% else %}No{% endif %}</td>
-      <td>
-        <button class="btn danger"
+    <td data-label="Item">{{ item.name }}</td>
+    <td data-label="Price per unit">{{ item.price_per_item }}</td>
+    <td data-label="Quantity">{{ item.quantity }}</td>
+    <td data-label="Shared">{% if item.share_cost %}Yes{% else %}No{% endif %}</td>
+    <td class="actions no-label">
+        <button class="btn"
                 hx-get="/receipt-item/{{ item.id }}/edit"
                 hx-trigger="edit"
-                onClick="let editing = document.querySelector('.editing')
-                         if(editing) {
-                           Swal.fire({title: 'Already Editing',
-                                      showCancelButton: true,
-                                      confirmButtonText: 'Yep, Edit This Row!',
-                                      text:'Hey!  You are already editing a row!  Do you want to cancel that edit and continue?'})
-                           .then((result) => {
-                                if(result.isConfirmed) {
-                                   htmx.trigger(editing, 'cancel')
-                                   htmx.trigger(this, 'edit')
-                                }
-                            })
-                         } else {
-                            htmx.trigger(this, 'edit')
-                         }">
+                onClick="beginEdit(this)">
           Edit
         </button>
-      </td>
-      <td>
+    </td>
+    <td class="actions no-label">
         <button class="btn danger"
                 hx-delete="/receipt-item/{{ item.id }}"
                 hx-confirm="Are you sure you want to delete this item?"
@@ -34,5 +20,5 @@
                 hx-swap="outerHTML">
           Delete
         </button>
-      </td>
-    </tr>
+    </td>
+</tr>
