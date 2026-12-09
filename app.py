@@ -1,5 +1,6 @@
 import os
 import re
+from datetime import datetime, timedelta
 
 from flask import Flask, render_template, request, g, redirect
 import sqlite3
@@ -15,6 +16,7 @@ from data_templates import *
 AZURE_FORM_RECOGNIZER_ENDPOINT = os.environ.get("AZURE_FORM_RECOGNIZER_ENDPOINT")
 AZURE_FORM_RECOGNIZER_KEY = os.environ.get("AZURE_FORM_RECOGNIZER_KEY")
 DATABASE = 'data/database.db'
+CONFIG_PATH = 'data/config.yaml'
 
 
 app = Flask(__name__)
@@ -430,6 +432,265 @@ def get_all_receipts() -> list:
             purchaser=receipt['purchaser_name']
         ) for receipt in receipts
     ]
+
+# --- Weekly balances (who owes who) -----------------------------------------
+
+# Free-text shopping date format parsed off receipts. %y maps two-digit years
+# 00-68 -> 2000-2068 and 69-99 -> 1969-1999; unambiguous for this app's
+# lifetime, so we don't over-engineer it.
+DATE_FORMAT = "%d.%m.%y %H:%M"
+
+MONTH_ABBREVIATIONS = (
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)
+
+
+@app.template_filter("gbp")
+def gbp(pence):
+    """Format an integer amount of pence as pounds, e.g. 602 -> '£6.02'."""
+    sign = "-" if pence < 0 else ""
+    return f"{sign}£{abs(pence) // 100}.{abs(pence) % 100:02d}"
+
+
+def get_participants():
+    """Unique purchaser names from the config, sorted alphabetically.
+
+    Names can repeat (one participant may own several cards) — dedupe by name.
+    """
+    with open(CONFIG_PATH, "r") as f:
+        config = yaml.safe_load(f)
+    return sorted({
+        purchaser.get("name")
+        for purchaser in config.get("purchasers", [])
+        if purchaser.get("name")
+    })
+
+
+def parse_receipt_date(date_text):
+    """Parse a receipt's free-text shopping date, or None when unusable.
+
+    'Unknown', empty and unparseable dates all return None; such receipts are
+    excluded from the week math and surfaced in an 'Undated' bucket.
+    """
+    if not date_text:
+        return None
+    try:
+        return datetime.strptime(date_text.strip(), DATE_FORMAT)
+    except ValueError:
+        return None
+
+
+def receipt_shared_total_pence(items):
+    """A receipt's shared total, in integer pence.
+
+    Only rows with share_cost = 1 count — share_cost = 0 items are the
+    purchaser's personal items and never appear in balances. item_cost is a
+    float (price per unit), so each line is converted to pence and rounded
+    once per line total before summing: the receipt total is exact in pence.
+    """
+    total = 0
+    for item in items:
+        if item.share_cost:
+            total += round(item.price_per_item * item.quantity * 100)
+    return total
+
+
+def split_evenly(total_pence, participants):
+    """Split total_pence evenly across participants, in pence.
+
+    Convention (largest-remainder method): the base share is total // N, and
+    the first (total % N) participants in sorted-name order get +1p, so the
+    parts always sum exactly to the total. Returns {name: share in pence}.
+    """
+    count = len(participants)
+    base = total_pence // count
+    remainder = total_pence % count
+    return {
+        name: base + (1 if index < remainder else 0)
+        for index, name in enumerate(sorted(participants))
+    }
+
+
+def iso_week_key(moment):
+    """The (ISO year, ISO week) a datetime falls into. Weeks run Mon-Sun."""
+    iso = moment.isocalendar()
+    return iso.year, iso.week
+
+
+def format_week_key(year, week):
+    """ISO week label, e.g. '2026-W50'."""
+    return f"{year}-W{week:02d}"
+
+
+def parse_week_key(text):
+    """Strictly validate a 'YYYY-Wnn' ISO week label -> (year, week) or None."""
+    match = re.fullmatch(r"(\d{4})-W(\d{2})", text or "")
+    if not match:
+        return None
+    year, week = int(match.group(1)), int(match.group(2))
+    try:
+        # Rejects impossible weeks (e.g. 2025-W53) outright.
+        datetime.fromisocalendar(year, week, 1)
+    except ValueError:
+        return None
+    return year, week
+
+
+def format_week_range(year, week):
+    """Human week range plus ISO label,
+    e.g. 'Mon 7 Dec - Sun 13 Dec 2026 · 2026-W50'."""
+    start = datetime.fromisocalendar(year, week, 1)
+    end = datetime.fromisocalendar(year, week, 7)
+    start_label = f"Mon {start.day} {MONTH_ABBREVIATIONS[start.month - 1]}"
+    if start.year != end.year:
+        start_label += f" {start.year}"
+    end_label = f"Sun {end.day} {MONTH_ABBREVIATIONS[end.month - 1]} {end.year}"
+    return f"{start_label} - {end_label} · {format_week_key(year, week)}"
+
+
+def apply_receipt_to_net(net, entry):
+    """Fold one receipt into a per-person net of pence owed.
+
+    The receipt's purchaser fronted the whole shared total, so every other
+    participant owes them their even split. Positive net = is owed money,
+    negative = owes money; nets always sum to zero across participants.
+    """
+    for name, share in entry["shares"].items():
+        if name == entry["purchaser"]:
+            net[name] += entry["shared_total"] - share
+        else:
+            net[name] -= share
+
+
+def summarise_net(net):
+    """Turn per-person nets into plain-language summary entries.
+
+    With a single debtor and a single creditor (the normal two-person
+    household) this is one 'X owes Y £n' line; otherwise it falls back to
+    per-person lines ('X is owed £n' / 'X owes £n'). Each entry is
+    {'text': ..., 'pence': positive int}.
+    """
+    debtors = sorted(name for name, pence in net.items() if pence < 0)
+    creditors = sorted(name for name, pence in net.items() if pence > 0)
+    if len(debtors) == 1 and len(creditors) == 1:
+        debtor, creditor = debtors[0], creditors[0]
+        owed = min(-net[debtor], net[creditor])
+        return [{"text": f"{debtor} owes {creditor}", "pence": owed}]
+    entries = []
+    for name in sorted(net):
+        if net[name] > 0:
+            entries.append({"text": f"{name} is owed", "pence": net[name]})
+        elif net[name] < 0:
+            entries.append({"text": f"{name} owes", "pence": -net[name]})
+    return entries
+
+
+def get_week_balances(year, week):
+    """Everything templates/balances.html needs for one ISO week.
+
+    Receipt dates are free text, so bucketing happens in Python over a full
+    scan of the receipts table (SQLite can't parse 'dd.mm.yy HH:MM' reliably
+    and the table is small). Undated receipts and receipts with a
+    missing/'Unknown'/non-config purchaser are excluded from all math and
+    surfaced separately: balances must never silently ignore money.
+    """
+    participants = get_participants()
+    week_start = datetime.fromisocalendar(year, week, 1)
+    week_receipts = []
+    undated_receipts = []
+    unknown_purchaser_receipts = []
+    outstanding_net = {name: 0 for name in participants}
+    settled_net = {name: 0 for name in participants}
+    overall_net = {name: 0 for name in participants}
+
+    for row in query_db("SELECT * FROM receipts"):
+        moment = parse_receipt_date(row["date"])
+        if moment is None:
+            undated_receipts.append(dict(row))
+            continue
+        purchaser = row["purchaser_name"]
+        # None/''/'Unknown'/non-config names all fail this membership test.
+        if purchaser not in participants:
+            unknown_purchaser_receipts.append(dict(row))
+            continue
+        shared_total = receipt_shared_total_pence(get_receipt_items(row["id"]))
+        entry = {
+            "id": row["id"],
+            "store_name": row["store_name"],
+            "date": row["date"],
+            "purchaser": purchaser,
+            "settled": bool(row["settled"]),
+            "shared_total": shared_total,
+            "shares": split_evenly(shared_total, participants),
+        }
+        if not entry["settled"]:
+            # Outstanding total across every unsettled week (any purchaser).
+            apply_receipt_to_net(overall_net, entry)
+        if iso_week_key(moment) == (year, week):
+            week_receipts.append(entry)
+            net = settled_net if entry["settled"] else outstanding_net
+            apply_receipt_to_net(net, entry)
+
+    week_receipts.sort(key=lambda entry: entry["date"])
+    return {
+        "week_key": format_week_key(year, week),
+        "week_label": format_week_range(year, week),
+        "prev_week": format_week_key(*iso_week_key(week_start - timedelta(days=7))),
+        "next_week": format_week_key(*iso_week_key(week_start + timedelta(days=7))),
+        "week_receipts": week_receipts,
+        "outstanding_summary": summarise_net(outstanding_net),
+        "settled_summary": summarise_net(settled_net),
+        "overall_summary": summarise_net(overall_net),
+        "has_settled_receipts": any(entry["settled"] for entry in week_receipts),
+        "unsettled_count": sum(1 for entry in week_receipts if not entry["settled"]),
+        "undated_receipts": undated_receipts,
+        "unknown_purchaser_receipts": unknown_purchaser_receipts,
+    }
+
+
+@app.route("/balances", methods=["GET"])
+def balances():
+    """Weekly who-owes-who view; ?week=YYYY-Wnn for a specific ISO week."""
+    parsed_week = parse_week_key(request.args.get("week"))
+    if parsed_week is None:
+        if request.args.get("week"):
+            # Strict validation: an unparseable/impossible week label
+            # redirects to the current week instead of rendering nonsense.
+            return redirect("/balances")
+        iso = datetime.now().isocalendar()
+        parsed_week = iso.year, iso.week
+    year, week = parsed_week
+    data = get_week_balances(year, week)
+    return render_template("balances.html", **data)
+
+
+@app.route("/balances/settle", methods=["POST"])
+def settle_week():
+    """Mark every receipt of one ISO week as settled.
+
+    The receipt ids are recomputed server-side from the week label — never
+    trust the client's list — and only unsettled receipts are updated.
+    """
+    parsed_week = parse_week_key(request.form.get("week", ""))
+    if parsed_week is None:
+        return "Invalid week", 400
+    year, week = parsed_week
+    receipt_ids = []
+    for row in query_db("SELECT id, date FROM receipts"):
+        moment = parse_receipt_date(row["date"])
+        if moment is not None and iso_week_key(moment) == (year, week):
+            receipt_ids.append(row["id"])
+    if receipt_ids:
+        placeholders = ", ".join("?" for _ in receipt_ids)
+        db = get_db()
+        with db:
+            db.execute(
+                f"UPDATE receipts SET settled = 1 "
+                f"WHERE id IN ({placeholders}) AND settled = 0",
+                receipt_ids,
+            )
+    return redirect(f"/balances?week={format_week_key(year, week)}")
 
 if __name__ == "__main__":
     init_db()

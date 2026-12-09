@@ -20,3 +20,22 @@ The UI is mobile-first and dependency-free (server-rendered Flask + htmx):
 
 Nav includes Home, Receipts and Balances (`/balances` is served by a separate
 feature).
+
+<!-- balances feature (Task C) — keep this section delimited when editing other parts of the README -->
+## Weekly balances and settle-up
+
+The Balances page (`/balances`) shows, for each ISO week (Monday–Sunday, of the
+receipt's shopping date), who owes who for that week's shared shopping.
+Participants are the purchaser names configured in `data/config.yaml`; a
+receipt's shared total is the sum of its `share_cost = 1` line items, the
+purchaser fronted it, and every other participant owes an even split
+(largest-remainder rounding in integer pence, so the parts always sum exactly).
+Money is shown in GBP. Receipts with a missing/unknown purchaser appear in a
+warning banner and undated receipts in an "Undated" bucket at the bottom — both
+are excluded from the math until fixed, so money is never silently ignored.
+Each week has a "Mark this week as settled" button: it flips `settled = 1` on
+exactly that week's receipts (after a confirm). Settled receipts are greyed
+out and excluded from outstanding balances, but the week's historical net stays
+visible for reference; there is no partial settlement or per-item allocation.
+<!-- end balances feature -->
+
