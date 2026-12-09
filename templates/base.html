@@ -1,20 +1,48 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
     <head>
-        <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.8/dist/htmx.min.js"></script>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>Shopping Tracker</title>
         <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+        <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='icon.svg') }}">
+        <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+        <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+        <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.8/dist/htmx.min.js"></script>
+        <script>
+            // Guard for starting a row edit while another row is already being
+            // edited. Replaces the old SweetAlert guard (SweetAlert was referenced
+            // but never loaded, so the guard silently did nothing).
+            function beginEdit(button) {
+                var editing = document.querySelector('.editing');
+                if (editing) {
+                    if (confirm('You are already editing a row. Cancel that edit and edit this row instead?')) {
+                        htmx.trigger(editing, 'cancel');
+                        htmx.trigger(button, 'edit');
+                    }
+                } else {
+                    htmx.trigger(button, 'edit');
+                }
+            }
+        </script>
     </head>
     <body>
-        <h1>Shopping Tracker</h1>
-        <nav>
-            <ul>
-                <li><a href="/">Home</a></li>
-                <li><a href="/receipts">Receipts</a></li>
-            </ul>
-        </nav>
-        <br>
-        {% block content %}
-        {% endblock content %}
+        <header class="site-header">
+            <div class="inner">
+                <p class="brand"><a href="/">Shopping Tracker</a></p>
+                <nav>
+                    <ul>
+                        <li><a href="/">Home</a></li>
+                        <li><a href="/receipts">Receipts</a></li>
+                        <li><a href="/balances">Balances</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </header>
+        <main class="container">
+            {% block content %}
+            {% endblock content %}
+        </main>
     </body>
 </html>

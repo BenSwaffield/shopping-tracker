@@ -1,8 +1,17 @@
 {% extends "base.html" %}
 
 {% block content %}
-<form method=post enctype=multipart/form-data>
-      <input type=file name=file>
-      <input type=submit value=Upload>
+<h2>Upload a receipt</h2>
+<p>Photograph an Aldi receipt to add it to the tracker.</p>
+<form class="upload-form" method="post" enctype="multipart/form-data"
+      onsubmit="var button = this.querySelector('button[type=submit]');
+                var status = this.querySelector('.upload-status');
+                button.disabled = true;
+                button.classList.add('busy');
+                button.textContent = 'Reading receipt…';
+                status.textContent = 'Reading receipt — this can take a few seconds.';">
+    <input type="file" name="file" accept="image/*" capture="environment" required>
+    <button class="btn primary" type="submit">Upload receipt</button>
+    <p class="upload-status" aria-live="polite"></p>
 </form>
 {% endblock content %}

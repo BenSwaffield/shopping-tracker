@@ -3,38 +3,43 @@
 {% block content %}
 <h2>Receipt Details</h2>
 
-<table>
-    <thead>
-    <tr>
-        <th>Store name</th>
-        <th>Date</th>
-        <th>Purchaser</th>
-        <th>Uploaded At</th>
-        <th></th>
-    </tr>
-    </thead>
-    <tbody hx-target="closest tr" hx-swap="outerHTML">
-    {% include 'receipt_details.html' %}
-    </tbody>
-</table>
+<div class="table-scroll">
+    <table class="data-table">
+        <thead>
+        <tr>
+            <th>Store name</th>
+            <th>Date</th>
+            <th>Purchaser</th>
+            <th>Uploaded At</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody hx-target="closest tr" hx-swap="outerHTML">
+        {% include 'receipt_details.html' %}
+        </tbody>
+    </table>
+</div>
+
 <h3>Items Purchased:</h3>
 <!-- Based on https://htmx.org/examples/edit-row/ -->
-<table>
-    <thead>
-    <tr>
-        <th>Name</th>
-        <th>Price per unit</th>
-        <th>Quantity</th>
-        <th>Share Cost</th>
-        <th></th>
-        <th></th>
-    </tr>
-    </thead>
-    <tbody hx-target="closest tr" hx-swap="outerHTML" id="items-tbody">
-        {% for item in receipt.items %}
-        {% include 'item.html' %}
-        {% endfor %}
-    </tbody>
-</table>
-<button name="new" hx-get="/receipts-item/{{ receipt.id }}/new" hx-target="#items-tbody" hx-swap="beforeend">Add New Item</button>
+<div class="table-scroll">
+    <table class="data-table">
+        <thead>
+        <tr>
+            <th>Name</th>
+            <th>Price per unit</th>
+            <th>Quantity</th>
+            <th>Share Cost</th>
+            <th></th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody hx-target="closest tr" hx-swap="outerHTML" id="items-tbody">
+            {% for item in receipt.items %}
+            {% include 'item.html' %}
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<button class="btn" name="new" hx-get="/receipts-item/{{ receipt.id }}/new" hx-target="#items-tbody" hx-swap="beforeend">Add New Item</button>
 {% endblock content %}
