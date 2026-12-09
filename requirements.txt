@@ -2,3 +2,5 @@ flask
 requests
 azure-ai-documentintelligence
 PyYAML
+pytesseract
+Pillow

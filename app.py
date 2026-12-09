@@ -1,20 +1,15 @@
-import os
 import re
-
-from flask import Flask, render_template, request, g, redirect
 import sqlite3
-import yaml
 
-from azure.ai.documentintelligence import DocumentIntelligenceClient
-from azure.core.credentials import AzureKeyCredential
-from azure.ai.documentintelligence.models import AnalyzeDocumentRequest
-from azure.core.exceptions import HttpResponseError
+import yaml
+from flask import Flask, g, redirect, render_template, render_template_string, request
 
 from data_templates import *
+from ocr import OcrError, get_provider, log_ocr_text
 
-AZURE_FORM_RECOGNIZER_ENDPOINT = os.environ.get("AZURE_FORM_RECOGNIZER_ENDPOINT")
-AZURE_FORM_RECOGNIZER_KEY = os.environ.get("AZURE_FORM_RECOGNIZER_KEY")
 DATABASE = 'data/database.db'
+CONFIG_PATH = 'data/config.yaml'
+LOG_PATH = 'data/log.txt'
 
 
 app = Flask(__name__)
@@ -81,17 +76,52 @@ def home():
             return "No selected file", 400
         if file:
             image_data = file.read()
-            result = call_azure_form_recognizer(image_data)
+            try:
+                provider = get_provider()
+                lines = provider.extract_lines(image_data)
+            except OcrError as e:
+                print(f"Receipt processing failed: {e}")
+                return render_ocr_error_page(
+                    "Could not read this receipt — try a sharper, well-lit photo. "
+                    f"({e})"
+                )
             # save to log
-            with open("data/log.txt", "a") as log_file:
-                log_file.write(result.content + "\n\n")
-            receipt_data = parse_receipt_data(result)
+            log_ocr_text(provider.name, lines, LOG_PATH)
+            try:
+                receipt_data = parse_receipt_data(lines)
+            except (NotImplementedError, IndexError) as e:
+                print(f"Receipt processing failed: {e}")
+                if isinstance(e, NotImplementedError):
+                    message = "Only Aldi receipts are supported at the moment."
+                else:
+                    message = "Could not read this receipt — try a sharper, well-lit photo."
+                return render_ocr_error_page(message)
             print("Parsed receipt data:", receipt_data)
             receipt_id = add_receipt_to_db(receipt_data)
             return redirect(f"/receipts/{receipt_id}")
-            # return render_template("receipt_view.html", receipt=receipt_data)
-    
+
     return render_template("index.html")
+
+
+OCR_ERROR_PAGE = """
+<!doctype html>
+<html>
+  <head><title>Upload failed</title></head>
+  <body>
+    <h1>Could not process that receipt</h1>
+    <p>{{ message }}</p>
+    <p><a href="/">Try again</a></p>
+  </body>
+</html>
+"""
+
+
+def render_ocr_error_page(message):
+    """Render a friendly upload-failure page instead of a 500.
+
+    Kept as an inline template so package A does not touch templates/.
+    """
+    return render_template_string(OCR_ERROR_PAGE, message=message)
 
 @app.route("/receipts", methods=["GET"])
 def receipts_list():
@@ -231,39 +261,18 @@ def receipt_details(id):
     else:
         return render_template("receipt_details.html", receipt=receipt)
 
-def call_azure_form_recognizer(image_data):
-    document_intelligence_client = DocumentIntelligenceClient(
-        endpoint=AZURE_FORM_RECOGNIZER_ENDPOINT,
-        credential=AzureKeyCredential(AZURE_FORM_RECOGNIZER_KEY),
-    )
-
-    request = AnalyzeDocumentRequest(bytes_source=image_data)
-
-    try:
-        poller = document_intelligence_client.begin_analyze_document(
-            "prebuilt-receipt", request
-        )
-
-        result = poller.result()
-        return result
-
-    except HttpResponseError as e:
-        print(f"Error occurred: {e.message}")
-        return None
-
-
-def parse_receipt_data(result):
-    print("Store: " + result.content.split("\n")[0].lower())
-    if "aldi" in result.content.lower():
-        return parse_aldi_receipt_data(result)
+def parse_receipt_data(lines: list[str]):
+    text = "\n".join(lines)
+    if "aldi" in text.lower():
+        return parse_aldi_receipt_data(lines)
     else:
         raise NotImplementedError(
             "Receipt parser for this store is not implemented."
         )
 
 
-def parse_aldi_receipt_data(result):
-    content = result.content.split("\n")
+def parse_aldi_receipt_data(lines: list[str]):
+    content = lines
     receipt_items = []
     i = 0
     # Find start of items
@@ -332,7 +341,7 @@ def parse_aldi_receipt_data(result):
     return receipt_data
 
 def match_purchaser_by_card_last4(card_last4):
-    with open("data/config.yaml", "r") as f:
+    with open(CONFIG_PATH, "r") as f:
         config = yaml.safe_load(f)
     for purchaser in config.get("purchasers", []):
         if purchaser.get("card_last4") == card_last4:
@@ -434,9 +443,3 @@ def get_all_receipts() -> list:
 if __name__ == "__main__":
     init_db()
     app.run(host='0.0.0.0', port=5000, debug=False)
-    # print("Reading test image...")
-    # image = open("image_20251112154119.jpg", "rb").read()
-    # print("Calling Azure Form Recognizer...")
-    # result = call_azure_form_recognizer(image)
-    # print(result.content)
-    # receipt_data = parse_receipt_data(result)
